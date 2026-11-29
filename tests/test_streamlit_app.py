@@ -114,7 +114,7 @@ class ChatFlowTests(unittest.TestCase):
         self.assertEqual(pipeline.call_args.kwargs["year"], "2025")
         self.assertNotIn("history", pipeline.call_args.kwargs)
         self.assertIn("Year: 2025", app.session_state["messages"][3]["scope"])
-        self.assertEqual(len(app.get("link_button")), 2)
+        self.assertEqual(len(app.dataframe), 2)  # one Relevant deals table per answer
         self.assertEqual(sum("Test section" in e.label for e in app.expander), 2)
         # A normal rerun preserves history and sources without calling the backend.
         app.run()
@@ -170,7 +170,7 @@ class ChatFlowTests(unittest.TestCase):
         self.check_render(app)
         self.assertEqual(app.selectbox(key="filter_year").value, "All")
         self.assertEqual(app.session_state["messages"], first_messages)
-        self.assertEqual(len(app.get("link_button")), 1)
+        self.assertEqual(len(app.dataframe), 1)
         self.assertEqual(pipeline.call_count, 2)
         app.button(key="clear_conversation").click().run()
         self.assertEqual(app.session_state["messages"], [])
@@ -228,6 +228,57 @@ class ChatFlowTests(unittest.TestCase):
             self.assertTrue(any(m.value == result["answer"] for m in app.markdown))
             self.assertEqual(app.text[0].value, result["passages"][0]["text"].strip())
             self.assertFalse(app.chat_input[0].disabled)
+
+    def test_sources_deals_and_uncited_passages(self):
+        def deal(name, series, accession):
+            return {"deal_name": name, "series": series, "accession": accession,
+                    "filing_date": "2025-05-01", "asset_class": "Credit card", "page": "7",
+                    "doc_url": f"https://www.sec.gov/{accession}.htm"}
+        trust_a = deal("Card_Master Trust", "Series 2025-1", "0001")
+        trust_b = deal("Card_Master Trust", "Series 2025-2", "0002")
+        result = {
+            "answer": "Collections go to the collection account [1][2].",
+            "citation_validation": {"issues": []}, "cited": [1, 2],
+            "passages": [
+                {"section_title": "Collections", "text": "Passage one.", "n_deals": 2,
+                 "deals": [trust_a, trust_b]},
+                {"section_title": "Accounts", "text": "Passage two.", "n_deals": 1,
+                 "deals": [trust_a]},
+                {"section_title": "Servicing", "text": "Passage three, not cited.", "n_deals": 1,
+                 "deals": [trust_b]},
+            ],
+        }
+        with patch("rag_pipeline.run_pipeline", return_value=result):
+            app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=60)
+            app.chat_input[0].set_value("Where do collections go?").run()
+        self.check_render(app)
+
+        # Each deal appears once, carrying every citation it backs; series stay distinct.
+        table = app.dataframe[0].value
+        self.assertEqual(list(table["Deal"]), ["Card_Master Trust Series 2025-1",
+                                               "Card_Master Trust Series 2025-2"])
+        self.assertEqual(list(table["Cited in"]), ["[1] [2]", "[1]"])
+        self.assertEqual(list(table["Prospectus"]), [trust_a["doc_url"], trust_b["doc_url"]])
+
+        labels = [e.label for e in app.expander]
+        self.assertIn("[1] Collections · Card_Master Trust Series 2025-1 +1 more", labels)
+        self.assertIn("1 other retrieved passage, not cited", labels)
+        self.assertIn("Passage three, not cited.", [t.value for t in app.text])
+        # Deal names are escaped so underscores render literally, and each links to SEC.
+        self.assertTrue(any("[Card\\_Master Trust Series 2025-1](https://www.sec.gov/0001.htm)" in m.value
+                            for m in app.markdown))
+
+    def test_uncited_passages_shown_when_nothing_cited(self):
+        result = fake_answer("Unanswerable")
+        result.update(answer="The retrieved passages do not answer this.", cited=[])
+        with patch("rag_pipeline.run_pipeline", return_value=result):
+            app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=60)
+            app.chat_input[0].set_value("Unanswerable").run()
+        self.check_render(app)
+        self.assertEqual(len(app.dataframe), 0)
+        self.assertFalse(any(m.value == "#### Relevant deals" for m in app.markdown))
+        self.assertIn("1 other retrieved passage, not cited", [e.label for e in app.expander])
+        self.assertIn(result["passages"][0]["text"], [t.value for t in app.text])
 
     def test_welcome_stable_within_session(self):
         app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=60)

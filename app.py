@@ -2,6 +2,7 @@
 
 import os
 import random
+import re
 import sys
 from html import escape
 from pathlib import Path
@@ -11,6 +12,7 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 
+from ask import label
 from embed import load_env
 from query_job import QueryJob
 from semantic_search import load_deals
@@ -165,6 +167,41 @@ def search_filter_controls(deals):
     return issuer, year, asset, backend_name, top_k
 
 
+def md(text):
+    """Escape filing text for use inside markdown, so names render literally."""
+    return re.sub(r"([\\`*_\[\]<>#|])", r"\\\1", str(text))
+
+
+def relevant_deals(result):
+    """One row per deal across the cited passages, in first-cited order.
+
+    Boilerplate passages repeat across many filings, so the same deal can back
+    several citations; the table lists it once with every citation it supports.
+    """
+    rows = {}
+    for number in result["cited"]:
+        for deal in result["passages"][number - 1]["deals"]:
+            row = rows.setdefault((deal.get("accession", ""), label(deal)), {
+                "Deal": label(deal), "Filed": deal.get("filing_date", ""),
+                "Asset class": deal.get("asset_class", ""), "Cited in": [],
+                "Prospectus": deal["doc_url"]})
+            row["Cited in"].append(f"[{number}]")
+    return [{**row, "Cited in": " ".join(row["Cited in"])} for row in rows.values()]
+
+
+def deal_links(hit):
+    """Every filing a passage appears in, one compact line each."""
+    st.markdown("\n".join(
+        f"- [{md(label(deal))}]({deal['doc_url']}) · filed {deal.get('filing_date', '')}"
+        f" · prospectus p. {deal.get('page', '')}" for deal in hit["deals"]))
+
+
+def passage_title(number, hit):
+    title = f"[{number}] {hit['section_title']} · {label(hit['deals'][0])}"
+    others = hit.get("n_deals", len(hit["deals"])) - 1
+    return title + (f" +{others} more" if others > 0 else "")
+
+
 def show_result(result):
     st.markdown(result["answer"])
     validation = result["citation_validation"]
@@ -172,25 +209,37 @@ def show_result(result):
         st.warning("Some citations need review.")
         for issue in validation["issues"]:
             st.write(issue)
-    if result["cited"]:
+
+    passages, cited = result["passages"], result["cited"]
+    if cited:
         st.divider()
+        st.markdown("#### Relevant deals")
+        st.caption("Filings that contain the passages cited above.")
+        st.dataframe(relevant_deals(result), hide_index=True, width="stretch",
+                     column_config={"Prospectus": st.column_config.LinkColumn(
+                         "Prospectus", display_text="Open on SEC")})
         st.markdown("#### Supporting SEC passages")
-        st.caption("Expand a source to read the passage and open the original filing.")
-    for number in result["cited"]:
-        hit = result["passages"][number - 1]
-        lead = hit["deals"][0]
-        with st.expander(f"[{number}] {hit['section_title']} · {lead['deal_name']}"):
+        st.caption("Expand a citation to read the passage and open the original filing.")
+    for number in cited:
+        hit = passages[number - 1]
+        with st.expander(passage_title(number, hit)):
             with st.container(border=True):
                 # st.text keeps source text literal and wraps long passages.
                 st.text(hit["text"])
-            for deal in hit["deals"]:
-                name = deal["deal_name"]
-                series = deal.get("series", "")
-                if series and series not in name:
-                    name += f" {series}"
-                st.markdown(f"**{name}**")
-                st.caption(f"Filed {deal['filing_date']} · Prospectus page {deal['page']}")
-                st.link_button("Open SEC prospectus", deal["doc_url"])
+            deal_links(hit)
+
+    # Uncited passages matter most when the answer says something is missing.
+    uncited = [n for n in range(1, len(passages) + 1) if n not in cited]
+    if uncited:
+        label_text = f"{len(uncited)} other retrieved passage{'s' if len(uncited) > 1 else ''}, not cited"
+        with st.expander(label_text):
+            st.caption("Retrieved for this question but not used in the answer.")
+            for number in uncited:
+                hit = passages[number - 1]
+                st.markdown(f"**{md(passage_title(number, hit))}**")
+                with st.container(border=True):
+                    st.text(hit["text"])
+                deal_links(hit)
 
 
 def show_applied_filters(scope):
