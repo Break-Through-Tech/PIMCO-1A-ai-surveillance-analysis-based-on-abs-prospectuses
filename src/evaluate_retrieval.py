@@ -7,6 +7,7 @@ accessions. Shared passages count as one rank, even when they cite many deals.
 
 Usage:
     python src/evaluate_retrieval.py --retriever semantic_search:search
+    python src/evaluate_retrieval.py --retriever semantic_search:search_named_deal
 """
 
 import argparse
@@ -28,6 +29,9 @@ DEFAULT_CHUNK_INDEX = ROOT / "data" / "chunk_index.csv"
 DEFAULT_CHUNKS = ROOT / "data" / "chunks"
 DEFAULT_REPORT = ROOT / "data" / "retrieval_evaluation.csv"
 SPACE = re.compile(r"\s+")
+# Team search functions that take --backend. search_named_deal also filters
+# to the deal a question names; see semantic_search.detect_deal.
+TEAM_RETRIEVERS = ("semantic_search:search", "semantic_search:search_named_deal")
 
 
 def load_questions(path):
@@ -287,7 +291,8 @@ def main():
     validate_supporting_passages(questions, args.chunk_index, args.chunks_dir)
     deals = pd.read_csv(args.deals, dtype=str).fillna("")
     retriever = load_retriever(args.retriever)
-    if args.retriever in ("semantic_search:search", "src.semantic_search:search"):
+    team_search = args.retriever.removeprefix("src.") in TEAM_RETRIEVERS
+    if team_search:
         retriever = partial(retriever, backend=args.backend)
     report = evaluate_questions(
         questions, retriever, deals, top_k=args.top_k
@@ -295,8 +300,7 @@ def main():
 
     for row in report:
         row["retriever"] = args.retriever
-        row["backend"] = args.backend if args.retriever in (
-            "semantic_search:search", "src.semantic_search:search") else "custom"
+        row["backend"] = args.backend if team_search else "custom"
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=report[0].keys())
