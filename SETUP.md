@@ -1,6 +1,6 @@
-# Windows backend setup
+# Backend setup (Windows, macOS and Linux)
 
-Run commands in PowerShell from the repository root. The project's Python
+Run commands from the repository root. Commands are shown for PowerShell; the macOS and Linux equivalents are under "Create or restore the environment". The project's Python
 environment lives in `.venv` and is ignored by Git.
 
 Setup verified on November 10, 2026: Python 3.13.14, dependencies installed,
@@ -28,13 +28,31 @@ Use the environment's executable directly; activation and changes to PowerShell
 execution policy are unnecessary. In VS Code, select
 `.venv\Scripts\python.exe` with **Python: Select Interpreter**.
 
+### macOS or Linux
+
+Use Python 3.13. Python 3.14 cannot install the pinned `scipy` 1.15.3, which
+has no 3.14 build.
+
+```bash
+python3.13 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip check
+```
+
+With [uv](https://docs.astral.sh/uv/), `uv venv --python 3.13` followed by
+`uv pip install -r requirements.txt` does the same. In every command below,
+replace `.\.venv\Scripts\python.exe` with `.venv/bin/python`. Verified on macOS
+with Python 3.13.15 (installed with uv) on November 29, 2026. Rebuilding the
+chunks reproduced `data/chunk_index.csv` byte for byte.
+
 ## Configure credentials
 
 Create `.env` in the repository root with `OPENAI_API_KEY=your-key`.
 This file is ignored by Git. Do not commit or share its contents.
 `ANSWER_MODEL` can override the answer model in `src/answer.py`; use a model
-available to your team's API account. The current client uses the default OpenAI
-endpoint; it does not explicitly read `OPENAI_BASE_URL`.
+available to your team's API account. The OpenAI library uses `OPENAI_BASE_URL`
+if it is set in `.env` or the environment; leave it unset for the default
+OpenAI endpoint.
 
 ## Check the local corpus and retrieval
 
@@ -115,7 +133,3 @@ Before selecting a UI framework, confirm the intended users, hosting, branding,
 source display, and whether follow-up questions need conversational context.
 The current pipeline accepts one question at a time and does not receive chat
 history. Displaying previous messages alone will not add conversational retrieval.
-
-The `milestone2-retrieval-evaluation` branch contains additional annotated
-retrieval evaluation work. The `series-filter` branch contains filtering changes.
-These require team integration decisions; updating `main` does not merge them.
