@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "src"))
 os.chdir(ROOT)  # load_deals() reads data/ relative to the repository root.
 
 import semantic_search
-from semantic_search import by_name, detect_deal, load_deals
+from semantic_search import by_name, detect_deal, detect_deals, load_deals
 
 
 class DetectDealTests(unittest.TestCase):
@@ -57,6 +57,51 @@ class DetectDealTests(unittest.TestCase):
         # An issuer without a series is not one deal; the issuer filter covers it.
         self.assertIsNone(detect_deal("How does Toyota custody its contracts?", self.deals))
 
+    def test_series_alone_is_not_a_deal(self):
+        # Amex's name is otherwise generic; "2024-2" alone used to select it.
+        self.assertIsNone(detect_deal(
+            "Who services the receivables in Nissan Auto Receivables 2024-2 Owner Trust?",
+            self.deals))
+        self.assertIsNone(detect_deal("When is the first payment date for the 2024-2 notes?",
+                                      self.deals))
+
+    def test_amex_found_by_its_full_name(self):
+        label, accessions = self.detected(
+            "For American Express Credit Account Master Trust Series 2024-2, "
+            "who services the receivables?")
+        self.assertEqual(label, "American Express Credit Account Master Trust 2024-2")
+        self.assertEqual(len(accessions), 1)
+
+    def test_two_named_deals_are_both_kept(self):
+        question = ("Compare the credit enhancement for Toyota Auto Receivables 2025-A "
+                    "Owner Trust and Hyundai Auto Receivables Trust 2025-A.")
+        self.assertEqual(detect_deals(question, self.deals),
+                         ["Hyundai Auto Receivables Trust 2025-A",
+                          "Toyota Auto Receivables 2025-A Owner Trust"])
+        # One deal is no longer chosen arbitrarily from the two.
+        self.assertIsNone(detect_deal(question, self.deals))
+
+    def test_two_named_deals_share_the_results(self):
+        def fake_search(question, deal=None, **kwargs):
+            return [{"text": f"{deal} {n}", "deals": [{"accession": deal}], "n_deals": 1}
+                    for n in range(5)]
+        hits, named = semantic_search.search_named(
+            "Compare Toyota Auto Receivables 2025-A Owner Trust and "
+            "Hyundai Auto Receivables Trust 2025-A", top_k=4, search_fn=fake_search)
+        self.assertEqual(len(named), 2)
+        self.assertEqual([h["deals"][0]["accession"] for h in hits],
+                         [named[0], named[1], named[0], named[1]])
+
+    def test_shared_passage_carries_both_deals(self):
+        a = [{"text": "same", "deals": [{"accession": "a"}], "n_deals": 1}]
+        b = [{"text": "same", "deals": [{"accession": "b"}], "n_deals": 1}]
+        merged = semantic_search.interleave([a, b], top_k=8)
+        self.assertEqual(len(merged), 1)
+        self.assertEqual([d["accession"] for d in merged[0]["deals"]], ["a", "b"])
+        self.assertEqual(merged[0]["n_deals"], 2)
+        # The inputs are left as they were.
+        self.assertEqual(len(a[0]["deals"]), 1)
+
     def test_search_named_deal_passes_the_filter(self):
         with patch.object(semantic_search, "search", return_value=[]) as search:
             semantic_search.search_named_deal("Is Ally Auto Receivables Trust 2024-2 "
@@ -95,6 +140,14 @@ class AnswerUsesNamedDealTests(unittest.TestCase):
         result, kwargs = self.run_answer("Where are collections initially deposited?")
         self.assertIsNone(kwargs["deal"])
         self.assertIsNone(result["named_deal"])
+
+    def test_two_named_deals_are_recorded(self):
+        result, _ = self.run_answer("Compare Toyota Auto Receivables 2025-A Owner Trust "
+                                    "and Hyundai Auto Receivables Trust 2025-A")
+        self.assertEqual(result["named_deals"], ["Hyundai Auto Receivables Trust 2025-A",
+                                                 "Toyota Auto Receivables 2025-A Owner Trust"])
+        self.assertEqual(result["named_deal"], "Hyundai Auto Receivables Trust 2025-A and "
+                                               "Toyota Auto Receivables 2025-A Owner Trust")
 
     def test_explicit_deal_wins(self):
         result, kwargs = self.run_answer("Is Ally Auto Receivables Trust 2024-2 free of liens?",

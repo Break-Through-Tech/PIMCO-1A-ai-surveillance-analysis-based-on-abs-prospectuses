@@ -28,7 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from ask import WIDTH, label, wrap
 from embed import DEFAULT_BACKEND, client, load_env
-from semantic_search import detect_deal, search
+from semantic_search import search, search_named
 
 # The PIMCO-provided key covers gpt-5.6-luna and gpt-6-luna for completions.
 ANSWER_MODEL = "gpt-5.6-luna"
@@ -55,9 +55,27 @@ state what is missing.
 5. Each passage lists the deals it appears in. Name deals when it matters, and \
 if different deals say different things, say which deal says what.
 6. Where exact legal wording matters (conditions, caps, exceptions, \
-definitions), quote the key phrase verbatim.
+definitions), quote the key phrase verbatim. Never drop a qualifier or \
+condition attached to a provision, such as "to the best of its knowledge", \
+"unless ..." or "subject to ...": without it the provision means something else.
 7. Be concise: a direct answer first, then supporting detail.\
 """
+
+# Rule 3 makes the model open with this sentence when the passages fall short.
+REFUSAL = "The retrieved passages do not answer this."
+
+
+REFUSAL_OPENING = re.compile(r"the retrieved passages do not answer this\s*(?:[.:;!]|$)")
+
+
+def is_refusal(text):
+    """Whether an answer opens with the prompt's 'cannot answer' sentence.
+
+    The sentence has to end there. "...do not answer this conclusively", which
+    the model uses before answering deal by deal, is a hedge, not a refusal.
+    """
+    start = re.sub(r"^[^A-Za-z]+", "", text or "").casefold()
+    return bool(REFUSAL_OPENING.match(start))
 
 
 def deal_line(deal):
@@ -108,22 +126,22 @@ def answer(question, top_k=TOP_K, model=None, backend=DEFAULT_BACKEND,
 
     `filters` pass through to search(): issuer, year, asset_class, deal.
     When no deal is given and the question names one, search runs inside that
-    deal's filing (see semantic_search.detect_deal); this more than doubled
-    supporting-passage recall on the gold set. The result records it as "named_deal" so
-    the reader can see what was searched. Pass `hits` to answer from passages
-    retrieved elsewhere.
+    deal's filing, and a question naming several searches each of them (see
+    semantic_search.search_named). This more than doubled supporting-passage
+    recall on the gold set. The result records the deals as "named_deals", and
+    as "named_deal" for display, so the reader can see what was searched. Pass
+    `hits` to answer from passages retrieved elsewhere.
     """
     load_env()
     model = model or os.environ.get("ANSWER_MODEL", ANSWER_MODEL)
-    named_deal = None
+    named = []
     if hits is None:
-        if not filters.get("deal"):
-            named_deal = detect_deal(question)
-            filters["deal"] = named_deal
-        hits = search(question, backend=backend, top_k=top_k, **filters)
+        # `search` is passed in, so tests that patch answer.search still apply.
+        hits, named = search_named(question, backend=backend, top_k=top_k,
+                                   search_fn=search, **filters)
 
     result = {"question": question, "model": model, "passages": hits,
-              "named_deal": named_deal,
+              "named_deal": " and ".join(named) or None, "named_deals": named,
               "answer": "", "cited": [], "invalid_citations": []}
     if not hits:
         # Nothing to ground on, so no call. The model would only guess.
@@ -191,8 +209,7 @@ def main():
     filters = {"issuer": args.issuer, "year": args.year,
                "asset_class": args.asset_class}
     if args.show_prompt:
-        filters["deal"] = detect_deal(args.question)
-        hits = search(args.question, backend=args.backend, top_k=args.k, **filters)
+        hits, _ = search_named(args.question, backend=args.backend, top_k=args.k, **filters)
         for msg in build_messages(args.question, hits):
             print(f"===== {msg['role']} =====\n{msg['content']}\n")
         return
