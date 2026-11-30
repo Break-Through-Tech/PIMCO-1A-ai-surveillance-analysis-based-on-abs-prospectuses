@@ -81,49 +81,102 @@ def matching_accessions(deals, issuer=None, year=None, asset_class=None, deal=No
 # Words that describe a kind of deal rather than pick one out, so a question
 # may leave them out: "Honda Auto Receivables 2024-2" names the "Honda Auto
 # Receivables 2024-2 Owner Trust". "Drive" is deliberately not here, because it
-# is what tells the Drive Auto shelf apart from Santander Drive.
+# is what tells the Drive Auto shelf apart from Santander Drive. "American" and
+# "Express" are not here either: they are the only words that identify the Amex
+# master trust, whose name is otherwise all generic, so without them any
+# question containing "2024-2" would be read as naming Amex 2024-2.
 GENERIC_NAME_WORDS = {
-    "american", "account", "auto", "automobile", "commercial", "consumer",
-    "credit", "express", "financial", "inc", "lease", "lending", "llc", "master",
+    "account", "auto", "automobile", "commercial", "consumer",
+    "credit", "financial", "inc", "lease", "lending", "llc", "master",
     "mortgage", "motorcycle", "owner", "receivables", "securitization",
     "series", "the", "trust", "vehicle",
 }
+SERIES_WORD = re.compile(r"^20\d\d-[a-z0-9]+$")
 
 
 def name_words(text):
     return set(re.findall(r"[a-z0-9][a-z0-9\-]*", text.casefold()))
 
 
-def detect_deal(question, deals=None):
-    """The deal a question names, as a label search(deal=...) accepts, or None.
+def detect_deals(question, deals=None):
+    """Every deal a question names, as sorted labels search(deal=...) accepts.
 
     Every identifying word of a deal's name and series (issuer and series,
-    such as "toyota" and "2025-a") must appear in the question. The most
-    specific match wins, so "Santander Drive ... 2025-2" beats the shorter
-    "Drive Auto Receivables Trust 2025-2".
+    such as "toyota" and "2025-a") must appear in the question, and one of them
+    must be more than a series, since "2024-2" alone names no deal. A match
+    contained in a more specific one is dropped, so "Santander Drive ... 2025-2"
+    does not also return "Drive Auto Receivables Trust 2025-2".
     """
     deals = load_deals() if deals is None else deals
     asked = name_words(question)
-    best, best_size = None, 0
-    for name, series in set(zip(deals.deal_name, deals.series)):
+    found = {}
+    for name, series in zip(deals.deal_name, deals.series):
         label = f"{name} {series}".strip() if series and series not in name else name
         ident = name_words(label) - GENERIC_NAME_WORDS
-        if ident and ident <= asked and len(ident) > best_size:
-            best, best_size = label, len(ident)
-    return best
+        if ident <= asked and any(not SERIES_WORD.match(w) for w in ident):
+            found[label] = ident
+    return sorted(label for label, ident in found.items()
+                  if not any(ident < other for other in found.values()))
+
+
+def detect_deal(question, deals=None):
+    """The one deal a question names, or None if it names none or several."""
+    found = detect_deals(question, deals)
+    return found[0] if len(found) == 1 else None
+
+
+def interleave(result_lists, top_k):
+    """Merge per-deal results round-robin, so each deal gets an equal share.
+
+    A passage both deals share appears once, carrying both deals.
+    """
+    out, by_text = [], {}
+    for rank in range(max(map(len, result_lists), default=0)):
+        for hits in result_lists:
+            if rank >= len(hits):
+                continue
+            hit = hits[rank]
+            if hit["text"] in by_text:
+                kept = by_text[hit["text"]]
+                known = {d.get("accession") for d in kept["deals"]}
+                kept["deals"] += [d for d in hit["deals"] if d.get("accession") not in known]
+                kept["n_deals"] = len(kept["deals"])
+            else:
+                by_text[hit["text"]] = dict(hit, deals=list(hit["deals"]))
+                out.append(by_text[hit["text"]])
+    return out[:top_k]
+
+
+def search_named(question, backend=DEFAULT_BACKEND, top_k=10, search_fn=None, **filters):
+    """search() inside the deals a question names. Returns (hits, named).
+
+    `named` lists the deals searched within, empty when the question names
+    none or the caller chose a deal, which is never overridden. Several named
+    deals are searched one at a time and interleaved, so a comparison gets
+    passages from each deal instead of whichever one ranks higher.
+    """
+    search_fn = search_fn or search
+    if filters.get("deal"):
+        return search_fn(question, backend=backend, top_k=top_k, **filters), []
+    named = detect_deals(question)
+    if len(named) <= 1:
+        deal = named[0] if named else None
+        return search_fn(question, backend=backend, top_k=top_k,
+                         **{**filters, "deal": deal}), named
+    per_deal = [search_fn(question, backend=backend, top_k=top_k, **{**filters, "deal": d})
+                for d in named]
+    return interleave(per_deal, top_k), named
 
 
 def search_named_deal(question, backend=DEFAULT_BACKEND, top_k=10, **filters):
-    """search(), narrowed to the deal the question names, if it names one.
+    """search(), narrowed to the deal or deals the question names.
 
     Shelf filings share near-identical text and the deal name pulls cover pages
     to the top, so an unfiltered search for one Toyota deal returns passages
     from twelve. On the gold set this more than doubled supporting-passage
     recall at top-k 8. A question that names no deal searches exactly as search() does.
     """
-    if not filters.get("deal"):
-        filters["deal"] = detect_deal(question)
-    return search(question, backend=backend, top_k=top_k, **filters)
+    return search_named(question, backend=backend, top_k=top_k, **filters)[0]
 
 
 # ask.py runs one question per process and pays ~10s opening a connection each

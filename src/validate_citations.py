@@ -17,6 +17,8 @@ are logically supported by the cited text.
 
 from urllib.parse import urlparse
 
+from answer import is_refusal
+
 
 def validate_result(result):
     """
@@ -104,8 +106,10 @@ def validate_result(result):
         if passage_valid:
             valid += 1
 
-    # A missing citation is worth flagging when passages were retrieved.
-    if passages and not cited:
+    # A missing citation is worth flagging when passages were retrieved, unless
+    # the answer is the prompt's refusal: declining to answer cites nothing on
+    # purpose, and flagging it would warn on the assistant's most careful reply.
+    if passages and not cited and not is_refusal(result.get("answer", "")):
         issues.append(
             "The LLM retrieved passages but did not cite any of them."
         )

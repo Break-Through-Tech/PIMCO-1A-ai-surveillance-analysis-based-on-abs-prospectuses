@@ -1,4 +1,4 @@
-# SEC ABS Prospectus Manifest Validation
+# AI Surveillance Analysis of SEC ABS Prospectuses (PIMCO)
 
 **Organization:** PIMCO
 **Program:** Break Through Tech AI Studio – Fall 2026
@@ -31,9 +31,9 @@ Our system allows users to ask questions in plain English and retrieve relevant 
 ## Application Interface
 The project has implemented document validation, extraction, chunking, keyword retrieval, semantic retrieval, and an answer-generation pipeline. A Streamlit interface is available for interacting with the assistant.
 
-Retrieval evaluation and answer-quality assessment are part of the final project milestone. See the documentation below for setup instructions, technical details, evaluation results, and known limitations.
+Retrieval and answer quality have both been evaluated; see [Retrieval Evaluation](#retrieval-evaluation) and [Answer Evaluation](#answer-evaluation). The documentation below also covers technical details and known limitations.
 
-From the repo root, run python -m streamlit run app.py to use the application. More setup instructions can be found in setup.md
+From the repo root, run `python -m streamlit run app.py` to use the application. Full setup instructions are in [SETUP.md](SETUP.md).
 
 ## Manifest Validation
 
@@ -65,9 +65,9 @@ The validator does not automatically delete or merge duplicate records. A repeat
 Each **filing record** is one row in the manifest describing an expected SEC submission. An **accession number** is the SEC identifier for a submission, so the number of unique accessions shows how many distinct submission identifiers appear in the manifest. A **local prospectus file** is an HTML or PDF document currently stored in `data/`, while an **issuer** is the company or entity associated with a filing. These totals measure different parts of the collection, so they are not expected to be identical.
 
 - **129 filing records:** The manifest contains 129 rows representing expected filings.
-- **128 unique accessions:** One accession number appears in two different rows and requires review.
-- **122 local prospectus files:** There are 122 HTML or PDF prospectus documents stored in `data/`.
-- **16 issuers:** The collection represents 16 distinct entities.
+- **128 unique accessions:** One accession number appears in two rows: Bridgecrest filed one document under two CIKs (see [Resolution](#resolution)).
+- **122 local prospectus files at validation time:** Seven filings had been overwritten during download. They were re-downloaded (see [Resolution](#resolution)), so `data/` now holds 129.
+- **16 entity names:** These are 15 distinct issuers, because the Bridgecrest document is listed under two names.
 - **No missing files:** Every filename referenced by the manifest exists locally.
 - **No unreferenced files:** Every local prospectus is referenced by at least one manifest row.
 - **129 paths safely normalized:** Every original path used the old Windows-style `./data_v1/filename` location and notation. The cleaned manifest now uses portable paths in the form `data/filename`.
@@ -75,20 +75,21 @@ Each **filing record** is one row in the manifest describing an expected SEC sub
 
 The difference between 129 filing records and 122 local files is primarily caused by multiple records pointing to the same stored filename. The 14 findings are row-level flags, not necessarily 14 separate underlying problems. For example, both rows in a duplicated pair are reported so that every affected record is visible.
 
-## Blockers
+## Resolution
 
-- **Twelve duplicate-path flags:** Multiple filing records point to the same local filename. The affected documents must be checked against their SEC filing pages to determine the correct file-to-accession mappings.
-- **Two duplicate-accession flags:** The same accession appears in two manifest rows. This may be a legitimate shared filing relationship or incorrect metadata, so the rows were intentionally left unchanged.
-- These findings require external verification and cannot be resolved safely from the local filenames and manifest alone.
-- The project overview refers to `424B` filings, while the current manifest records use `424H`. The intended filing scope should be confirmed with the project advisor.
+These findings were resolved when the deal index (`data/deal_index.csv`) was built by `src/build_index.py`:
 
-The affected mappings should be resolved before the cleaned manifest is treated as the final authoritative input for document parsing and retrieval.
+- **Overwritten downloads (the twelve duplicate-path flags).** The download script named files by entity and date, so same-day filings from one entity overwrote each other: three American Express and four Verizon filings. All seven were re-downloaded from their SEC URLs and saved with the accession in the filename, for example `Verizon_ABS_II_LLC_2025-08-04_424H_0000929638-25-002866.htm`.
+- **Shared accession (the two duplicate-accession flags).** Bridgecrest filed one document under two CIKs. The deal index keeps it once, so the collection has 128 deals.
+- **Filing type.** The project overview mentions `424B` filings; this collection is `424H` filings, and every result in this README is on it.
+
+If you rerun the validator now, it reports 129 files and flags the seven re-downloaded files as unreferenced, because `data/_manifest.csv` still lists their original paths. `build_index.py` looks for the accession-named file first.
 
 ## Known Limitations
 - Document quality: Some SEC filings contain scanned pages, complex tables, or formatting issues that may affect text extraction.
-- Metadata inconsistencies: Some filing records contain duplicate accessions or multiple records pointing to the same local document. These require manual verification.
-- Retrieval limitations: Semantic search may occasionally return passages that are related to a question but do not directly answer it.
-- Citation reliability: Citation validation checks source references and metadata, but does not guarantee that every generated claim is fully supported by its cited passage.
+- Metadata inconsistencies: `data/_manifest.csv` still lists the original download paths and one filing under two names. `src/build_index.py` corrects both when it builds `data/deal_index.csv` (see [Resolution](#resolution)).
+- Retrieval limitations: Semantic search may return passages that are related to a question but do not answer it. On the 18 test questions, the answering passage is among the top 8 results for 14.
+- Citation reliability: Citation validation checks source references and metadata, but does not guarantee that every generated claim is supported by its cited passage. In the answer evaluation, 20–22 of 24 answers had every claim supported.
 - API dependency: OpenAI-based embedding and answer-generation features require API access and may incur usage costs.
 - Conversational limitations: Previous messages are displayed in the interface, but the current retrieval pipeline does not use conversation history to interpret follow-up questions.
 - Financial interpretation: The assistant is a document-research tool and should not be treated as a substitute for professional financial or legal judgment.
@@ -109,7 +110,6 @@ The validator uses only the Python standard library. It regenerates the cleaned 
 - `data/_manifest_clean.csv` - cleaned manifest containing deterministic corrections.
 - `data/manifest_validation_report.csv` - detailed audit trail of every finding and action.
 - `data/manifest_validation_summary.md` - readable summary of the inventory and validation results.
-- `Issue1.md` - complete methodology, validation rules, limitations, and usage instructions.
 
 
 ---
@@ -226,7 +226,7 @@ after.
 
 Milestone 2 Task 3. Finds the passages that answer a question by meaning, not
 exact words. The questions and the filings use different vocabulary. "eVault"
-appears in none of the 129 filings, while the same concept appears as
+appears in none of the 128 filings, while the same concept appears as
 "electronic contract" in 78% of them.
 
 Metadata filters run before ranking, so a question can be asked about one
@@ -263,3 +263,23 @@ hits = search("who is the custodian?", issuer="Honda", year="2025", top_k=5)
 Each hit has `text`, `section_title`, `score`, `n_deals` and `deals`. Each deal
 has `deal_name`, `series`, `accession`, `filing_date`, `page` and `doc_url`.
 Paths are relative to the repository root, so run everything from there.
+
+---
+
+## Answer Evaluation
+
+Milestone 3 Task 4. `src/evaluate_answers.py` runs the full assistant on the 18
+gold questions plus 6 controls (unanswerable questions, a deal not in the
+collection, a two-deal comparison, and PIMCO SME questions that name no deal).
+It checks citations, refusals and key qualifiers, then has `gpt-6-luna` judge
+each `gpt-5.6-luna` answer against the verified quotes.
+
+After the fixes in this task, 11–13 of 18 gold answers are judged correct
+across three runs (10 before), and none is incorrect in any run. Every
+remaining refusal is a question where retrieval missed the passage. Results,
+fixes and remaining failures are in
+[data/answer_evaluation_summary.md](data/answer_evaluation_summary.md).
+
+```
+python src/evaluate_answers.py --review data/answer_evaluation_review.md
+```

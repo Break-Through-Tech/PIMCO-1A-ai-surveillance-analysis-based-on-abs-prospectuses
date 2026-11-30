@@ -9,6 +9,20 @@ passages, and source citations.
 Given the deal from Toyota auto finance issued in April 2026, answer the question that 
 Has legal title to the receivables been transferred via a true sale at each step?
 
+The April 2026 Toyota deal is **Toyota Auto Receivables 2026-B Owner Trust** (filed
+2026-04-08). Ask with the deal's name, because the assistant restricts its search to
+one deal only when the question names it. "Issued in April 2026" is not recognized,
+and phrased that way the assistant answers that the passages do not say.
+
+> Has legal title to the receivables in Toyota Auto Receivables 2026-B Owner Trust
+> been transferred via a true sale at each step?
+
+Tested on 2026-11-30, the answer is cited from the "Sale and Assignment of Receivables"
+and "Security Interests" sections. It traces the sale and assignment without recourse from
+TMCC to the depositor and then to the issuing entity, and the pledge to the indenture
+trustee. It notes that the passages never call the transfers a "true sale", and that
+vehicle titles are not amended.
+
 ## Representative Demonstration Questions
 ### Collateral Ownership & True Sale
 1. Has legal title to the receivables been transferred via a true sale at each step?
