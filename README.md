@@ -192,6 +192,11 @@ an interface error rather than an ordinary retrieval miss. `--candidate-k` was
 removed because scoring no longer collects distinct deals from 100 passages.
 `src/validate_search.py` remains a separate keyword-search smoke test.
 
+Latest results (18 questions, top-k 8: deal recall 1.00; passage recall 0.33 for
+semantic search, 0.78 with the named-deal filter, which the assistant now uses in `semantic_search.search_named_deal`),
+the gold-set review and a breakdown of every failure are in
+[data/retrieval_evaluation_summary.md](data/retrieval_evaluation_summary.md).
+
 Run evaluator tests with `python -m unittest discover -s tests -v`.
 
 Local baseline (no API key; not an embedding-model quality result):

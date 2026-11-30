@@ -203,6 +203,9 @@ def passage_title(number, hit):
 
 
 def show_result(result):
+    # Answers saved before the named-deal filter have no "named_deal" key.
+    if result.get("named_deal"):
+        st.caption(f"Searched within {result['named_deal']}, the deal named in your question.")
     st.markdown(result["answer"])
     validation = result["citation_validation"]
     if validation["issues"]:

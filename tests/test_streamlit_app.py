@@ -280,6 +280,20 @@ class ChatFlowTests(unittest.TestCase):
         self.assertIn("1 other retrieved passage, not cited", [e.label for e in app.expander])
         self.assertIn(result["passages"][0]["text"], [t.value for t in app.text])
 
+    def test_named_deal_caption(self):
+        result = fake_answer("Deal question")
+        result["named_deal"] = "ALLY AUTO RECEIVABLES TRUST 2024-2"
+        with patch("rag_pipeline.run_pipeline", return_value=result):
+            app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=60)
+            app.chat_input[0].set_value("Deal question").run()
+        self.check_render(app)
+        self.assertIn("Searched within ALLY AUTO RECEIVABLES TRUST 2024-2, the deal named in your question.",
+                      [c.value for c in app.caption])
+        # Answers without a detected deal show no such line.
+        with patch("rag_pipeline.run_pipeline", side_effect=fake_answer):
+            app.chat_input[0].set_value("General question").run()
+        self.assertEqual(sum("Searched within" in c.value for c in app.caption), 1)
+
     def test_welcome_stable_within_session(self):
         app = AppTest.from_file(str(ROOT / "app.py")).run(timeout=60)
         choices = dict(app.session_state["welcome_content"])
