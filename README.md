@@ -1,5 +1,40 @@
 # SEC ABS Prospectus Manifest Validation
 
+**Organization:** PIMCO
+**Program:** Break Through Tech AI Studio – Fall 2026
+**Challenge Advisor:** Simon Fan
+**AI Studio Coach:** Darshan Ugale
+
+## Overview
+This project develops an AI-powered question-answering assistant for analyzing Asset-Backed Securities (ABS) prospectuses filed with the U.S. Securities and Exchange Commission (SEC).
+
+ABS prospectuses are lengthy financial documents containing important information about deal structures, collateral, servicing arrangements, custody procedures, and legal terms. Manually locating specific information across multiple prospectuses can be time-consuming.
+
+Our system allows users to ask questions in plain English and retrieve relevant information across a collection of SEC filings. It uses document processing, keyword search, semantic retrieval, and large language models to identify relevant deals and provide answers supported by source passages and citations.
+
+## Objectives
+- Collect and process publicly available ABS prospectuses from SEC EDGAR.
+- Extract and organize document text and filing metadata.
+- Divide prospectuses into searchable passages.
+- Support keyword-based and semantic search.
+- Generate natural-language answers using retrieval-augmented generation (RAG).
+- Display relevant deals, supporting passages, and source citations.
+- Evaluate retrieval performance and answer reliability.
+
+## How It Works
+1. Document Processing: Extract text, validate filing metadata, and organize documents.
+2. Chunking: Divide documents into meaningful passages based on prospectus sections.
+3. Embedding and Retrieval: Convert passages into vector representations and retrieve relevant information based on user questions.
+4. Answer Generation: Use an LLM to generate answers grounded in retrieved passages.
+5. Source Verification: Display supporting passages and citations so users can check the original prospectuses.
+
+## Application Interface
+The project has implemented document validation, extraction, chunking, keyword retrieval, semantic retrieval, and an answer-generation pipeline. A Streamlit interface is available for interacting with the assistant.
+
+Retrieval evaluation and answer-quality assessment are part of the final project milestone. See the documentation below for setup instructions, technical details, evaluation results, and known limitations.
+
+From the repo root, run python -m streamlit run app.py to use the application. More setup instructions can be found in setup.md
+
 ## Manifest Validation
 
 This component validates the relationship between:
@@ -48,6 +83,15 @@ The difference between 129 filing records and 122 local files is primarily cause
 - The project overview refers to `424B` filings, while the current manifest records use `424H`. The intended filing scope should be confirmed with the project advisor.
 
 The affected mappings should be resolved before the cleaned manifest is treated as the final authoritative input for document parsing and retrieval.
+
+## Known Limitations
+- Document quality: Some SEC filings contain scanned pages, complex tables, or formatting issues that may affect text extraction.
+- Metadata inconsistencies: Some filing records contain duplicate accessions or multiple records pointing to the same local document. These require manual verification.
+- Retrieval limitations: Semantic search may occasionally return passages that are related to a question but do not directly answer it.
+- Citation reliability: Citation validation checks source references and metadata, but does not guarantee that every generated claim is fully supported by its cited passage.
+- API dependency: OpenAI-based embedding and answer-generation features require API access and may incur usage costs.
+- Conversational limitations: Previous messages are displayed in the interface, but the current retrieval pipeline does not use conversation history to interpret follow-up questions.
+- Financial interpretation: The assistant is a document-research tool and should not be treated as a substitute for professional financial or legal judgment.
 
 ## Usage
 
