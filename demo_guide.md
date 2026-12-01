@@ -10,18 +10,22 @@ Given the deal from Toyota auto finance issued in April 2026, answer the questio
 Has legal title to the receivables been transferred via a true sale at each step?
 
 The April 2026 Toyota deal is **Toyota Auto Receivables 2026-B Owner Trust** (filed
-2026-04-08). Ask with the deal's name, because the assistant restricts its search to
-one deal only when the question names it. "Issued in April 2026" is not recognized,
-and phrased that way the assistant answers that the passages do not say.
+2026-04-08). The assistant recognizes a deal from its issuer and filing month, so the
+question can name the deal the way Simon did. Ask it as one clean question; the full
+wording above also finds the right deal, but its extra words pull summary pages and the
+answer is weaker.
 
-> Has legal title to the receivables in Toyota Auto Receivables 2026-B Owner Trust
-> been transferred via a true sale at each step?
+> For the Toyota deal issued in April 2026, has legal title to the receivables been
+> transferred via a true sale at each step?
 
-Tested on 2026-11-30, the answer is cited from the "Sale and Assignment of Receivables"
-and "Security Interests" sections. It traces the sale and assignment without recourse from
-TMCC to the depositor and then to the issuing entity, and the pledge to the indenture
-trustee. It notes that the passages never call the transfers a "true sale", and that
-vehicle titles are not amended.
+The answer is headed "Searched within Toyota Auto Receivables 2026-B Owner Trust", which
+shows the assistant worked out which deal was meant. Naming the deal directly, as in
+"Toyota 2026-B", works too.
+
+Tested on 2026-12-01, the answer is cited from the "Sale and Assignment of Receivables"
+section (p. 140). It traces the sale and assignment without recourse from TMCC to the
+depositor and then to the issuing entity, and the pledge to the indenture trustee. It
+notes that the passages never call the transfers a "true sale".
 
 ## Representative Demonstration Questions
 ### Collateral Ownership & True Sale

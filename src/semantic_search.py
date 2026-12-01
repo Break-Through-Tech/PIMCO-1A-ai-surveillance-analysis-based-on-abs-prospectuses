@@ -125,6 +125,53 @@ def detect_deal(question, deals=None):
     return found[0] if len(found) == 1 else None
 
 
+# Analysts don't type a trust's full name. They write "Amex 2024-2", or, like
+# Simon's example, "the Toyota deal issued in April 2026".
+SHORT_NAMES = [(re.compile(r"\bamex\b", re.I), "American Express"),
+               (re.compile(r"\bsantander\b(?!\s+drive)", re.I), "Santander Drive")]
+MONTHS = ["january", "february", "march", "april", "may", "june", "july",
+          "august", "september", "october", "november", "december"]
+MONTH_YEAR = re.compile(r"\b(" + "|".join(MONTHS + [m[:3] for m in MONTHS] + ["sept"])
+                        + r")\.?\s+(?:of\s+)?(20\d\d)\b", re.IGNORECASE)
+
+
+def deals_by_month(question, deals):
+    """Deals picked out by issuer and filing month, such as Toyota in April 2026.
+
+    The month must sit next to a year, and every identifying word of the
+    issuer must be in the question. A month with no filing from that issuer
+    finds nothing rather than guessing.
+    """
+    m = MONTH_YEAR.search(question)
+    if not m:
+        return []
+    month = next(i for i, name in enumerate(MONTHS, 1) if name.startswith(m.group(1).casefold()))
+    filed_in = f"{m.group(2)}-{month:02d}"
+    asked = name_words(question)
+    found = {}
+    for name, series, filed in zip(deals.deal_name, deals.series, deals.filing_date):
+        if not filed.startswith(filed_in):
+            continue
+        label = f"{name} {series}".strip() if series and series not in name else name
+        issuer = {w for w in name_words(label) - GENERIC_NAME_WORDS if not SERIES_WORD.match(w)}
+        if issuer and issuer <= asked:
+            found[label] = issuer
+    return sorted(label for label, issuer in found.items()
+                  if not any(issuer < other for other in found.values()))
+
+
+def deals_referred_to(question, deals=None):
+    """The deals a question means: by name and series, else by issuer and month.
+
+    A named series always wins, so "Toyota 2025-A ... as of October 2026" is
+    still 2025-A. Short names are expanded first.
+    """
+    deals = load_deals() if deals is None else deals
+    for pattern, full_name in SHORT_NAMES:
+        question = pattern.sub(full_name, question)
+    return detect_deals(question, deals) or deals_by_month(question, deals)
+
+
 def interleave(result_lists, top_k):
     """Merge per-deal results round-robin, so each deal gets an equal share.
 
@@ -158,7 +205,7 @@ def search_named(question, backend=DEFAULT_BACKEND, top_k=10, search_fn=None, **
     search_fn = search_fn or search
     if filters.get("deal"):
         return search_fn(question, backend=backend, top_k=top_k, **filters), []
-    named = detect_deals(question)
+    named = deals_referred_to(question)
     if len(named) <= 1:
         deal = named[0] if named else None
         return search_fn(question, backend=backend, top_k=top_k,

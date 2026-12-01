@@ -117,10 +117,10 @@ Working draft for building our copy of the Break Through Tech template. Aim for 
   - Fixed: dropped qualifiers ("to the best of its knowledge"), misread deal names, and two-deal questions.
 
 **21. Live demo** (2–3 min). *Blessing drives, the team narrates.* Pre-run these questions beforehand so they're cached, and keep a backup screen recording.
-1. **Simon's own example**, with the deal named, because "issued in April 2026" isn't recognized: *"Has legal title to the receivables in Toyota Auto Receivables 2026-B Owner Trust been transferred via a true sale at each step?"* Point out the "Searched within…" caption. The answer traces the transfer chain with citations and notes that the filing never uses the words "true sale". Expand a cited passage.
-2. *"Are the documents custodied using third-party software (eVault)?"* It answers from World Omni's and BMW's "electronic vault" passages, which pays off the hook. Show the relevant-deals table and open an SEC link.
+1. **Simon's own example, naming the deal the way he did:** *"For the Toyota deal issued in April 2026, has legal title to the receivables been transferred via a true sale at each step?"* Use exactly this wording; his full original sentence finds the right deal but gives a weaker answer. Point out the "Searched within Toyota Auto Receivables 2026-B Owner Trust" caption: it worked out which deal he meant. The answer traces the transfer chain with citations and notes that the filing never uses the words "true sale". Expand a cited passage.
+2. *"Are the documents custodied using third-party software (eVault)?"* It answers from World Omni's and BMW's "electronic vault" passages, which pays off the hook. Show the relevant-deals table and open an SEC link. Expand source [1]; [6] and [7] are filed under a "Military Action" heading because the risk factor after it has no heading of its own, which looks odd on screen.
 3. *"What was the cumulative net loss ratio of Toyota Auto Receivables 2025-A Owner Trust as of October 2026?"* An honest "the passages do not answer this": a prospectus can't contain later performance.
-- Backup if there's time: *"Are the receivables in Ally Auto Receivables Trust 2024-2 free and clear of liens?"* It keeps the "to the best of its knowledge" qualifier.
+- Backup if there's time: *"Are the receivables in Ally 2024-2 free and clear of liens?"* It keeps the "to the best of its knowledge" qualifier and the tax-lien exception.
 
 **22. Summary of insights and key findings.**
 1. Meaning beats keywords for due-diligence language.
@@ -152,6 +152,7 @@ Working draft for building our copy of the Break Through Tech template. Aim for 
   - 18 test questions with quotes verified in the filings.
   - A second model grades each answer, and we spot-checked it by hand.
   - 0 incorrect answers in every run.
+- **Does it work on questions that don't name a deal?** We ran all 25 of Simon's questions exactly as written, with no deal and no filters. Every answer came back with valid citations, in about 5 seconds each, and it declined the two custodian-tier questions a prospectus can't answer. Those answers draw on a handful of representative deals rather than all 128, so name a deal or use the issuer filter for a specific one.
 - **What does it cost and how fast is it?** About $0.32 to embed the whole corpus once. A question takes 4–6 seconds.
 - **What if a new filing comes out?** Rerun extract, chunk and embed. The chunk and retrieval validators catch problems before anything is searchable.
 - **Why 424H filings?** They are the prospectuses ABS issuers file before pricing. The collection was provided with the project. *Check this wording with Simon or Darshan.*
