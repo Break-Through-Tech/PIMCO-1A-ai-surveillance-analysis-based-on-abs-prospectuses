@@ -4,6 +4,7 @@
 **Program:** Break Through Tech AI Studio – Fall 2026
 **Challenge Advisor:** Simon Fan
 **AI Studio Coach:** Darshan Ugale
+**Team Members:** Blessing Ogunsola, Jose Ortega, Nikita Bhatt, Prisha Ganatra 
 
 ## Overview
 This project develops an AI-powered question-answering assistant for analyzing Asset-Backed Securities (ABS) prospectuses filed with the U.S. Securities and Exchange Commission (SEC).
@@ -11,6 +12,15 @@ This project develops an AI-powered question-answering assistant for analyzing A
 ABS prospectuses are lengthy financial documents containing important information about deal structures, collateral, servicing arrangements, custody procedures, and legal terms. Manually locating specific information across multiple prospectuses can be time-consuming.
 
 Our system allows users to ask questions in plain English and retrieve relevant information across a collection of SEC filings. It uses document processing, keyword search, semantic retrieval, and large language models to identify relevant deals and provide answers supported by source passages and citations.
+
+Our team worked together to build this project and deliver our final presentation. 
+
+## Project Highlights
+- Built an end-to-end ABS prospectus analysis pipeline: Collected, validated, extracted, and organized SEC 424H filings into a searchable dataset of 128 unique deals.
+- Processed 86,219 document chunks: Developed section-aware chunking that preserves prospectus page numbers and source references for more reliable citations.
+- Implemented hybrid retrieval capabilities: Combined keyword-based and semantic search to identify relevant passages across prospectuses, including questions that use terminology different from the original filings.
+- Developed a retrieval-augmented question-answering assistant: Built an LLM-powered system that answers natural-language questions and provides supporting passages, deal information, and SEC source links.
+- Evaluated retrieval and answer quality: Achieved 1.00 deal recall at top 8, improved supporting-passage recall from 0.33 to 0.78 using named-deal filtering, and obtained 11–13 correct answers out of 18 gold questions across three evaluation runs.
 
 ## Objectives
 - Collect and process publicly available ABS prospectuses from SEC EDGAR.
@@ -28,12 +38,60 @@ Our system allows users to ask questions in plain English and retrieve relevant 
 4. Answer Generation: Use an LLM to generate answers grounded in retrieved passages.
 5. Source Verification: Display supporting passages and citations so users can check the original prospectuses.
 
+## Data Exploration
+
+The project uses publicly available Asset-Backed Securities (ABS) prospectuses collected from the SEC EDGAR database. The dataset consists of SEC 424H filings representing 128 unique deals across 15 distinct issuers.
+
+### Dataset Overview
+
+| Dataset Characteristic | Value |
+|---|---:|
+| Filing records in original manifest | 129 |
+| Unique SEC accessions / deals | 128 |
+| Distinct issuers | 15 |
+| Prospectus documents after re-downloading | 129 |
+| Total extracted chunks | 86,219 |
+| Distinct chunk texts | 43,027 |
+| Median heading recall | 0.992 |
+| Minimum heading recall | 0.929 |
+
+### Key Observations from Data Exploration
+
+- **Repeated content across prospectuses:** Approximately half of the extracted chunks contain text that is repeated across multiple filings. This highlights the importance of deduplicating passages during embedding to reduce redundant processing and API costs.
+
+- **Differences in filing metadata:** The original manifest contained 129 filing records but only 128 unique accessions. This discrepancy was traced to a Bridgecrest filing associated with two CIKs.
+
+- **Document structure consistency:** Prospectus table-of-contents headings and page-footer headings agreed for 99.9% of headings, allowing the project to use document-specific sections and preserve page numbers during chunking.
+
+- **Differences in terminology:** Financial concepts may be described differently across prospectuses. For example, the term "eVault" does not appear in the collection, while the related concept of an "electronic contract" appears in 78% of the filings. This motivated the use of semantic retrieval rather than relying exclusively on keyword matching.
+
+
 ## Application Interface
 The project has implemented document validation, extraction, chunking, keyword retrieval, semantic retrieval, and an answer-generation pipeline. A Streamlit interface is available for interacting with the assistant.
 
 Retrieval and answer quality have both been evaluated; see [Retrieval Evaluation](#retrieval-evaluation) and [Answer Evaluation](#answer-evaluation). The documentation below also covers technical details and known limitations.
 
 From the repo root, run `python -m streamlit run app.py` to use the application. Full setup instructions are in [SETUP.md](SETUP.md).
+
+## Results & Key Findings
+
+The project was evaluated across retrieval performance and answer-generation reliability using a gold set of 18 questions and six additional control questions.
+
+### Retrieval Performance
+
+Retrieval evaluation measured two separate outcomes:
+
+- **Deal Recall:** Whether the correct deal appeared among the retrieved passages.
+- **Supporting-Passage Recall:** Whether at least one retrieved passage contained the annotated supporting evidence for each expected deal.
+
+At **top-k = 8**, the results were:
+
+| Retrieval Method | Deal Recall | Supporting-Passage Recall |
+|---|---:|---:|
+| Standard Semantic Search | 1.00 | 0.33 |
+| Semantic Search with Named-Deal Filtering | 1.00 | 0.78 |
+
+Named-deal filtering improved supporting-passage recall from 0.33 to 0.78 while maintaining perfect deal recall. This demonstrates that identifying the correct deal alone is not sufficient; the system must also retrieve the specific passage that supports the answer.
 
 ## Manifest Validation
 
@@ -93,6 +151,12 @@ If you rerun the validator now, it reports 129 files and flags the seven re-down
 - API dependency: OpenAI-based embedding and answer-generation features require API access and may incur usage costs.
 - Conversational limitations: Previous messages are displayed in the interface, but the current retrieval pipeline does not use conversation history to interpret follow-up questions.
 - Financial interpretation: The assistant is a document-research tool and should not be treated as a substitute for professional financial or legal judgment.
+
+## Next Steps
+Although the current system establishes an end-to-end pipeline for searching and analyzing ABS prospectuses, several improvements could make it more reliable, scalable, and useful for financial due diligence.
+- Improve Retrieval Accuracy: Experiment with alternative embedding models and retrieval strategies to improve supporting-passage recall.
+- Strengthen Citation and Answer Reliability: Implement more rigorous claim-level citation verification to ensure every generated statement is directly supported by its cited passage.
+-  Expand Conversational Capabilities: Incorporate conversation history into the retrieval pipeline to support follow-up questions.
 
 ## Usage
 
