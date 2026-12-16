@@ -61,18 +61,16 @@ condition attached to a provision, such as "to the best of its knowledge", \
 7. Be concise: a direct answer first, then supporting detail.\
 """
 
-# Rule 3 makes the model open with this sentence when the passages fall short.
+# Rule 3 tells the model to start with this when the passages don't answer.
 REFUSAL = "The retrieved passages do not answer this."
-
-
 REFUSAL_OPENING = re.compile(r"the retrieved passages do not answer this\s*(?:[.:;!]|$)")
 
 
 def is_refusal(text):
-    """Whether an answer opens with the prompt's 'cannot answer' sentence.
+    """Whether an answer opens with the REFUSAL sentence.
 
-    The sentence has to end there. "...do not answer this conclusively", which
-    the model uses before answering deal by deal, is a hedge, not a refusal.
+    The sentence has to end there. The model sometimes writes "...do not answer
+    this conclusively" and then answers deal by deal, which doesn't count.
     """
     start = re.sub(r"^[^A-Za-z]+", "", text or "").casefold()
     return bool(REFUSAL_OPENING.match(start))
@@ -136,7 +134,7 @@ def answer(question, top_k=TOP_K, model=None, backend=DEFAULT_BACKEND,
     model = model or os.environ.get("ANSWER_MODEL", ANSWER_MODEL)
     named = []
     if hits is None:
-        # `search` is passed in, so tests that patch answer.search still apply.
+        # Pass `search` in so tests can patch answer.search.
         hits, named = search_named(question, backend=backend, top_k=top_k,
                                    search_fn=search, **filters)
 

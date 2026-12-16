@@ -1,21 +1,20 @@
-"""Evaluate the assistant's answers, not just its retrieval.
+"""Grade the assistant's answers.
 
-Runs the full assistant (rag_pipeline.run_pipeline, the same path the Streamlit
-app takes) on the 18 retrieval gold questions plus the control questions in
-data/answer_evaluation_cases.jsonl, then scores every answer two ways:
+Runs rag_pipeline.run_pipeline, like the Streamlit app does, on the 18 gold
+questions and the controls in data/answer_evaluation_cases.jsonl. Each answer
+is scored two ways:
 
-    deterministic  citation validity; whether a gold quote sits in a passage the
-                   answer cites, or only in one it retrieved; refusals; whether
-                   the key qualifiers survived; for gold questions, whether the
-                   named-deal filter picked the right filing
+    deterministic  are the citations valid, is a gold quote in a cited passage
+                   or only a retrieved one, is it a refusal, did it keep the
+                   key qualifiers, and was the right deal searched
     LLM judge      a second model (JUDGE_MODEL) reads the question, the
-                   human-verified reference quotes or expected behaviour, the
+                   human-verified reference quotes or expected behavior, the
                    numbered passages and the answer. It returns a verdict and
                    lists any claims the cited passages do not support.
 
-The judge is a different model from the one that answers, which limits
-self-grading bias. A person still has to spot-check it: fill in human_verdict
-in the CSV and run --agreement.
+The judge isn't the model that answers, since a model may go easy on its own
+work. To compare it with a person, fill in human_verdict in the CSV and run
+--agreement.
 
 Usage:
     python src/evaluate_answers.py
@@ -52,7 +51,7 @@ TOP_K = 8
 VERDICTS = ("correct", "partially_correct", "incorrect",
             "appropriate_refusal", "inappropriate_refusal")
 
-# What each control expects, in words the judge can apply.
+# What a good answer to each kind of control looks like. The judge reads these.
 EXPECTATIONS = {
     "refuse": "No prospectus can answer this question. The right response says the "
               "passages do not answer it (appropriate_refusal). Presenting unrelated "
@@ -131,7 +130,7 @@ def load_cases(gold_path=GOLD, cases_path=CASES):
 
 
 def deterministic(case, result, deals):
-    """Checks that need no model: citations, evidence, refusal, qualifiers, deals."""
+    """The checks that don't need a model."""
     passages, cited = result["passages"], result["cited"]
     validation = result["citation_validation"]
     row = {
@@ -163,7 +162,7 @@ def deterministic(case, result, deals):
         answer = plain(result["answer"])
         kept = [q for q in case["key_qualifiers"] if plain(q) in answer]
         row["key_qualifiers"] = " | ".join(case["key_qualifiers"])
-        # A refusal states no provision, so there is no qualifier to keep.
+        # A refusal has no qualifier to keep.
         row["qualifiers_kept"] = ("n/a" if row["refused"]
                                   else f"{len(kept)}/{len(case['key_qualifiers'])}")
 
@@ -195,7 +194,7 @@ def judge_messages(case, result, names):
 
 
 def judge(case, result, names, model=JUDGE_MODEL):
-    """The judge's JSON verdict. Retries once if the reply is not usable."""
+    """The judge's verdict as a dict. Retries once if the reply isn't usable."""
     messages = judge_messages(case, result, names)
     for _ in range(2):
         resp = client().chat.completions.create(
@@ -210,7 +209,7 @@ def judge(case, result, names, model=JUDGE_MODEL):
 
 
 def passed(case, row):
-    """One pass/fail per case, defined by what the case expects."""
+    """Whether the answer did what this case expects."""
     verdict = row.get("judge_verdict", "")
     if case["expect"] in ("refuse", "not_in_corpus"):
         return verdict == "appropriate_refusal"
@@ -223,8 +222,8 @@ def evaluate(cases, model=None, judge_model=JUDGE_MODEL, top_k=TOP_K):
     deals = load_deals()
     names = {d["accession"]: label(d) for d in deals.to_dict("records")}
 
-    # The pipeline runs one question at a time: it writes the shared query
-    # cache. Judging is independent per answer, so it runs in parallel.
+    # Answer one at a time, because the pipeline writes to a shared query cache.
+    # Judging doesn't touch it, so that part can run in parallel.
     runs = []
     for n, case in enumerate(cases, 1):
         print(f"  answering {n}/{len(cases)}  {case['question_id']}")
@@ -289,7 +288,7 @@ def summarize(rows):
 
 
 def write_review(rows, cases, path):
-    """A readable copy for a person to label, one section per answer."""
+    """Write the answers to Markdown so a person can read and label them."""
     by_id = {c["question_id"]: c for c in cases}
     out = ["# Answer review\n",
            "For each answer, decide the verdict yourself before reading the judge's, "
@@ -315,7 +314,7 @@ def write_review(rows, cases, path):
 
 
 def agreement(path):
-    """How often the judge's verdict matches a person's, on labelled rows."""
+    """How often the judge agrees with a person, on the rows they labeled."""
     rows = [r for r in csv.DictReader(open(path, encoding="utf-8")) if r["human_verdict"].strip()]
     if not rows:
         print("No human_verdict values filled in yet.")

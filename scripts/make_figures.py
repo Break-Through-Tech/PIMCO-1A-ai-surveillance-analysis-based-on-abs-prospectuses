@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Draw the README and presentation figures from the project's own data.
 
-Every number is computed here from files in data/, nothing is typed in, so the
-figures stay true if the data changes. Needs the extracted text and chunks
-(python src/run_extract.py, python src/run_chunk.py) and the evaluation CSVs.
+The numbers are computed from the files in data/, so rerun this if the data
+changes. The exceptions are in pipeline(), where the title, the word count and
+the number of HTML generators are typed in.
+
+Needs the extracted text and chunks (python src/run_extract.py, python
+src/run_chunk.py) and the evaluation CSVs.
 
 Usage, from the repository root:
     python scripts/make_figures.py          # writes docs/figures/*.png
@@ -26,11 +29,10 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 OUT = ROOT / "docs" / "figures"
 
-# Reference palette (dataviz skill), validated: slots 1-3 pass every
-# colour-blind check. Slots 2 and 3 sit under 3:1 on white, so every bar and
-# segment here carries a visible text label.
+# These three pass a color-blindness check. Orange and aqua are low contrast on
+# white, so every bar also gets a text label.
 BLUE, ORANGE, AQUA = "#257de0", "#f47230", "#00b894"
-MUTED = "#c2c2c2"          # de-emphasised bars
+MUTED = "#c2c2c2"          # bars in the background
 INK, INK_2 = "#191919", "#666666"
 SURFACE = "#ffffff"
 
@@ -42,8 +44,6 @@ plt.rcParams.update({
     "figure.facecolor": SURFACE, "axes.facecolor": SURFACE,
 })
 
-
-# ---------------------------------------------------------------- drawing
 
 def frame(title, subtitle):
     """A figure with a left-aligned title and subtitle, and a bare axis."""
@@ -59,10 +59,10 @@ def frame(title, subtitle):
 
 
 def hbar(ax, y, x0, x1, height, color, radius_px=4, round_end=True):
-    """A horizontal bar from x0 to x1, its data end rounded by radius_px.
+    """Draw a horizontal bar from x0 to x1 with rounded corners at x1.
 
-    The radius is converted to data units in each direction, so the corner is
-    round on screen whatever the axis aspect. The baseline end stays square.
+    The x and y axes have different scales, so the radius is converted from
+    pixels separately for each one.
     """
     if x1 <= x0:
         return
@@ -86,7 +86,7 @@ def hbar(ax, y, x0, x1, height, color, radius_px=4, round_end=True):
 
 
 def labelled_bars(ax, rows, xmax, fmt, colors, height=0.52):
-    """Ranked horizontal bars, top to bottom, each with its value at the end."""
+    """Horizontal bars from top to bottom, with the value next to each one."""
     ax.set_xlim(0, xmax)
     ax.set_ylim(len(rows) - 0.4, -0.6)
     ax.set_yticks(range(len(rows)))
@@ -105,8 +105,6 @@ def save(fig, name):
     print(f"wrote docs/figures/{name}")
 
 
-# ---------------------------------------------------------------- data
-
 def deals():
     return list(csv.DictReader(open(DATA / "deal_index.csv", encoding="utf-8")))
 
@@ -116,10 +114,8 @@ def passed(path):
     return sum(r["passed_at_k"] == "True" for r in rows), len(rows)
 
 
-# ---------------------------------------------------------------- figures
-
 def vocabulary_gap():
-    """The question's word versus the filings' words, for the same concept."""
+    """How many filings use each phrase for electronically held contracts."""
     phrases = [("“eVault”", r"\be-?vault"),
                ("“electronic vault”", r"electronic vault"),
                ("“electronic chattel paper”", r"electronic chattel paper"),
@@ -160,7 +156,7 @@ def corpus_by_asset_class():
 
 
 def boilerplate():
-    """How many filings carry each chunk's exact text."""
+    """How many filings share each chunk's exact text."""
     holders, chunk_sha = defaultdict(set), []
     for path in sorted((DATA / "chunks").glob("*.jsonl")):
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -249,7 +245,7 @@ def answer_quality():
             ax.text(x + width / 2, y, str(width), ha="center", va="center",
                     fontsize=18, fontweight="bold", color=text_color)
             x += width
-    # Legend row above the bars, so identity never rests on colour alone.
+    # Legend above the bars.
     x = 0
     for name, _, color, _ in segments:
         ax.add_patch(Rectangle((x, -0.78), 0.32, 0.22, facecolor=color, edgecolor="none"))
@@ -262,7 +258,7 @@ def answer_quality():
 
 
 def pipeline():
-    """The assistant end to end: three stages, plus the evaluation that checks them."""
+    """The three stages from filings to a cited answer."""
     filings = deals()
     chunks = sum(1 for p in (DATA / "chunks").glob("*.jsonl")
                  for _ in p.read_text(encoding="utf-8").splitlines())
@@ -312,7 +308,7 @@ def pipeline():
                 ax.add_patch(FancyArrowPatch((x + box_w / 2, y - 0.24), (x + box_w / 2, y - 0.02),
                                              arrowstyle="-|>", mutation_scale=14, color=MUTED))
         if col < len(stages) - 1:
-            # Stage to stage, in the gutter beside the next stage's heading.
+            # Arrow to the next stage, just left of its heading.
             next_x = (col + 1) * col_w + (col_w - box_w) / 2
             ax.add_patch(FancyArrowPatch((next_x - 0.13, 0.12), (next_x - 0.03, 0.12),
                                          arrowstyle="-|>", mutation_scale=18, color=BLUE))

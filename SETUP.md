@@ -1,6 +1,7 @@
 # Backend setup (Windows, macOS and Linux)
 
-Run commands from the repository root. Commands are shown for PowerShell; the macOS and Linux equivalents are under "Create or restore the environment". The project's Python
+Run commands from the repository root. They're written for PowerShell; see
+[macOS or Linux](#macos-or-linux) for the equivalents. The project's Python
 environment lives in `.venv` and is ignored by Git.
 
 Setup verified on November 10, 2026: Python 3.13.14, dependencies installed,

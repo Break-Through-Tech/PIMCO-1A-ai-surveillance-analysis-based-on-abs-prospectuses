@@ -80,11 +80,10 @@ def matching_accessions(deals, issuer=None, year=None, asset_class=None, deal=No
 
 # Words that describe a kind of deal rather than pick one out, so a question
 # may leave them out: "Honda Auto Receivables 2024-2" names the "Honda Auto
-# Receivables 2024-2 Owner Trust". "Drive" is deliberately not here, because it
-# is what tells the Drive Auto shelf apart from Santander Drive. "American" and
-# "Express" are not here either: they are the only words that identify the Amex
-# master trust, whose name is otherwise all generic, so without them any
-# question containing "2024-2" would be read as naming Amex 2024-2.
+# Receivables 2024-2 Owner Trust". "Drive" is left out because it is what
+# tells the Drive Auto shelf apart from Santander Drive. "American" and "Express"
+# are left out because the rest of the Amex trust's name is generic. With them in
+# this list, any question containing "2024-2" would match Amex 2024-2.
 GENERIC_NAME_WORDS = {
     "account", "auto", "automobile", "commercial", "consumer",
     "credit", "financial", "inc", "lease", "lending", "llc", "master",
@@ -126,9 +125,9 @@ def detect_deal(question, deals=None):
 
 
 def interleave(result_lists, top_k):
-    """Merge per-deal results round-robin, so each deal gets an equal share.
+    """Take turns picking results from each deal, up to top_k.
 
-    A passage both deals share appears once, carrying both deals.
+    A passage that two deals share appears once and lists both.
     """
     out, by_text = [], {}
     for rank in range(max(map(len, result_lists), default=0)):
@@ -150,10 +149,10 @@ def interleave(result_lists, top_k):
 def search_named(question, backend=DEFAULT_BACKEND, top_k=10, search_fn=None, **filters):
     """search() inside the deals a question names. Returns (hits, named).
 
-    `named` lists the deals searched within, empty when the question names
-    none or the caller chose a deal, which is never overridden. Several named
-    deals are searched one at a time and interleaved, so a comparison gets
-    passages from each deal instead of whichever one ranks higher.
+    `named` is the list of deals searched. It is empty if the question names
+    none, or if the caller passed a deal filter, which always wins. When there
+    are several, each is searched separately and the results interleaved, so a
+    comparison gets passages from every deal.
     """
     search_fn = search_fn or search
     if filters.get("deal"):

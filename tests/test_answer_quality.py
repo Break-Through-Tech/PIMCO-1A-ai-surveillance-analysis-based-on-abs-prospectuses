@@ -1,4 +1,4 @@
-"""Refusal handling and the answer evaluator's deterministic checks. No API calls."""
+"""Tests for refusals and the evaluator's checks. No API calls."""
 
 import os
 import sys
@@ -38,7 +38,7 @@ class RefusalTests(unittest.TestCase):
     def test_refusal_detection(self):
         self.assertTrue(is_refusal("**The retrieved passages do not answer this.** They cover..."))
         self.assertFalse(is_refusal("The retrieved passages answer this in part [1]."))
-        # A hedge before a deal-by-deal answer is not a refusal.
+        # The model hedges like this and then answers, so it isn't a refusal.
         self.assertFalse(is_refusal("The retrieved passages do not answer this conclusively. "
                                     "For World Omni [2]..."))
         self.assertFalse(is_refusal(""))

@@ -58,7 +58,7 @@ class DetectDealTests(unittest.TestCase):
         self.assertIsNone(detect_deal("How does Toyota custody its contracts?", self.deals))
 
     def test_series_alone_is_not_a_deal(self):
-        # Amex's name is otherwise generic; "2024-2" alone used to select it.
+        # "2024-2" on its own used to match Amex 2024-2.
         self.assertIsNone(detect_deal(
             "Who services the receivables in Nissan Auto Receivables 2024-2 Owner Trust?",
             self.deals))
@@ -78,7 +78,7 @@ class DetectDealTests(unittest.TestCase):
         self.assertEqual(detect_deals(question, self.deals),
                          ["Hyundai Auto Receivables Trust 2025-A",
                           "Toyota Auto Receivables 2025-A Owner Trust"])
-        # One deal is no longer chosen arbitrarily from the two.
+        # detect_deal shouldn't pick one of the two.
         self.assertIsNone(detect_deal(question, self.deals))
 
     def test_two_named_deals_share_the_results(self):
@@ -99,7 +99,7 @@ class DetectDealTests(unittest.TestCase):
         self.assertEqual(len(merged), 1)
         self.assertEqual([d["accession"] for d in merged[0]["deals"]], ["a", "b"])
         self.assertEqual(merged[0]["n_deals"], 2)
-        # The inputs are left as they were.
+        # The original lists shouldn't change.
         self.assertEqual(len(a[0]["deals"]), 1)
 
     def test_search_named_deal_passes_the_filter(self):
